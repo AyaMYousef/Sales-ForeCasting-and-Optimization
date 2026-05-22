@@ -1,0 +1,59 @@
+stages:
+  # ── Stage 1: Data Preparation ─────────────────────────────────────────────
+  prepare_data:
+    cmd: python scripts/prepare_data.py
+    deps:
+      - data/raw/sales_data.csv
+      - scripts/prepare_data.py
+    outs:
+      - data/processed/train.csv
+      - data/processed/test.csv
+    metrics:
+      - data/processed/data_stats.json:
+          cache: false
+
+  # ── Stage 2: Feature Engineering ─────────────────────────────────────────
+  feature_engineering:
+    cmd: python scripts/feature_engineering.py
+    deps:
+      - data/processed/train.csv
+      - data/processed/test.csv
+      - scripts/feature_engineering.py
+    outs:
+      - data/processed/train_features.csv
+      - data/processed/test_features.csv
+      - models/features.pkl
+
+  # ── Stage 3: Model Training ───────────────────────────────────────────────
+  train_model:
+    cmd: python scripts/train.py
+    deps:
+      - data/processed/train_features.csv
+      - models/features.pkl
+      - scripts/train.py
+    outs:
+      - models/best_model.pkl
+    metrics:
+      - models/metrics.json:
+          cache: false
+    params:
+      - configs/params.yaml:
+          - xgboost.learning_rate
+          - xgboost.max_depth
+          - xgboost.n_estimators
+
+  # ── Stage 4: Model Evaluation ─────────────────────────────────────────────
+  evaluate_model:
+    cmd: python scripts/evaluate.py
+    deps:
+      - data/processed/test_features.csv
+      - models/best_model.pkl
+      - models/features.pkl
+      - scripts/evaluate.py
+    metrics:
+      - models/eval_metrics.json:
+          cache: false
+    plots:
+      - models/predictions_vs_actual.csv:
+          x: date
+          y: [actual, predicted]
